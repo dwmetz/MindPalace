@@ -1,0 +1,14 @@
+{
+  "name": "Mind Palace",
+  "short_name": "Mind Palace",
+  "description": "A Sherlockian index of the case files.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#09080a",
+  "theme_color": "#09080a",
+  "icons": [
+    { "src": "/icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon.png", "sizes": "any",     "type": "image/png", "purpose": "maskable" }
+  ]
+}
