@@ -240,7 +240,7 @@ final class MindPalaceServer: @unchecked Sendable {
     // ── Route handlers ─────────────────────────────────────────────────────────
 
     private func bundleFile(_ name: String, _ ext: String, _ mime: String) -> HTTPResponse {
-        guard let url  = Bundle.module.url(forResource: name, withExtension: ext),
+        guard let url  = Bundle.main.url(forResource: name, withExtension: ext),
               let data = try? Data(contentsOf: url) else { return HTTPResponse.notFound }
         return HTTPResponse.fileBytes(data, mime: mime)
     }

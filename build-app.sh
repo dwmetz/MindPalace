@@ -19,6 +19,11 @@ cp ".build/release/$BINARY_NAME"       "$BUNDLE/Contents/MacOS/$BINARY_NAME"
 cp "Support/Info.plist"                "$BUNDLE/Contents/Info.plist"
 cp "Support/AppIcon.icns"              "$BUNDLE/Contents/Resources/AppIcon.icns"
 
+# Copy web resources so Bundle.main can find them at runtime
+for f in index.html sw.js manifest.json icon.png home.png; do
+    cp "Sources/MindPalaceApp/Resources/$f" "$BUNDLE/Contents/Resources/"
+done
+
 # Touch to invalidate Finder's icon cache for this path
 touch "$BUNDLE"
 

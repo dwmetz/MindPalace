@@ -60,7 +60,7 @@ Search is instant, runs entirely on your machine, and requires no cloud account.
 
 ## Installation
 
-1. Download `MindPalace.zip` from the [latest release](../../releases/latest)
+1. Download `MindPalace.zip` from the [latest release](https://github.com/dwmetz/MindPalace/releases/download/v1.0/MindPalace-v1.0.zip)
 2. Unzip and move `MindPalace.app` to your Applications folder
 3. Open it — the release binary is signed and notarized, so macOS will open it without a security warning
 4. Grant **Full Disk Access**: System Settings → Privacy & Security → Full Disk Access → add MindPalace
