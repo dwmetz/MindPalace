@@ -4,6 +4,8 @@ A macOS menu bar app that indexes your Apple Notes, Safari Reading List, and loc
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue) ![Swift](https://img.shields.io/badge/Swift-5.9-orange) ![License](https://img.shields.io/badge/license-MIT-green)
 
+📖 **[Full write-up on Baker Street Forensics](https://bakerstreetforensics.com/?page_id=3410)**
+
 ---
 
 ## What it does
@@ -15,6 +17,10 @@ Mind Palace runs quietly in your menu bar and serves a local web app at `http://
 - **Local folders** — files, PDFs, Office documents, source code, and more
 
 Search is instant, runs entirely on your machine, and requires no cloud account.
+
+<img src="Images/home.png" width="700" alt="Mind Palace home view">
+
+---
 
 ## Features
 
@@ -28,6 +34,24 @@ Search is instant, runs entirely on your machine, and requires no cloud account.
 - macOS notifications on scan completion
 - PWA-installable — add to your Mac's dock or iPhone home screen
 - Launch at login via SMAppService
+
+---
+
+## Screenshots
+
+### Menu Bar
+<img src="Images/menu.jpeg" width="260" alt="Menu bar popover">
+
+### Rooms Navigation
+<img src="Images/rooms.png" width="700" alt="Rooms navigation view">
+
+### Search
+<img src="Images/search.png" width="700" alt="Search results with keyword highlighting">
+
+### Settings
+<img src="Images/config.png" width="440" alt="Configuration settings panel">
+
+---
 
 ## Requirements
 
@@ -55,7 +79,7 @@ cd MindPalace
 bash build-app.sh
 ```
 
-The script compiles, assembles the `.app` bundle, and signs it. Notarization requires a Developer ID certificate and a configured `notarytool` keychain profile — omit those steps for local builds.
+The script compiles, assembles the `.app` bundle, signs, notarizes, and staples it. Notarization requires a Developer ID certificate and a configured `notarytool` keychain profile — omit those steps for local builds.
 
 For quick iteration during development:
 
