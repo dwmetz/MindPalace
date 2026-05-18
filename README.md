@@ -79,7 +79,7 @@ cd MindPalace
 bash build-app.sh
 ```
 
-The script compiles, assembles the `.app` bundle, signs, notarizes, and staples it. Notarization requires a Developer ID certificate and a configured `notarytool` keychain profile — omit those steps for local builds.
+The script compiles, assembles the `.app` bundle, and signs it. If you want to produce a notarized build for distribution, you'll need your own Developer ID certificate and a configured `notarytool` keychain profile. For local use the signing step can be replaced with `codesign --sign -` (ad-hoc).
 
 For quick iteration during development:
 
