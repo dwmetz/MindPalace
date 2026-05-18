@@ -62,7 +62,7 @@ Search is instant, runs entirely on your machine, and requires no cloud account.
 
 1. Download `MindPalace.zip` from the [latest release](../../releases/latest)
 2. Unzip and move `MindPalace.app` to your Applications folder
-3. Open it — macOS may prompt to confirm on first launch
+3. Open it — the release binary is signed and notarized, so macOS will open it without a security warning
 4. Grant **Full Disk Access**: System Settings → Privacy & Security → Full Disk Access → add MindPalace
 5. The menu bar icon appears and the first scan runs automatically
 6. Open `http://localhost:8221` in any browser
