@@ -4,7 +4,7 @@ A macOS menu bar app that indexes your Apple Notes, Safari Reading List, and loc
 
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-blue) ![Swift](https://img.shields.io/badge/Swift-5.9-orange) ![License](https://img.shields.io/badge/license-MIT-green)
 
-📖 **[Full write-up on Baker Street Forensics](https://bakerstreetforensics.com/?page_id=3410)**
+📖 **[Full write-up on Baker Street Forensics](https://bakerstreetforensics.com/mind-palace-2/)**
 
 ---
 
