@@ -16,3 +16,6 @@ DerivedData/
 debug_tags.js
 inspect_notes.js
 inspect_tags.js
+
+# Release tooling — local only
+release.sh

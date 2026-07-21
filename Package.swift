@@ -16,6 +16,8 @@ let package = Package(
                 .copy("Resources/manifest.json"),
                 .copy("Resources/icon.png"),
                 .copy("Resources/home.png"),
+                .copy("Resources/home_portrait.png"),
+                .copy("Resources/apple-touch-icon.png"),
             ]
         ),
     ]

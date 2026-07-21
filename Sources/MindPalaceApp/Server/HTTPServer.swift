@@ -1,6 +1,7 @@
 import Foundation
-import Darwin
+import Network
 import AppKit
+import Security
 
 // Minimal HTTP/1.1 server using POSIX sockets and a GCD worker pool.
 // No external dependencies — handles the full Mind Palace API surface.
@@ -107,74 +108,91 @@ enum ServerError: Error {
 
 final class MindPalaceServer: @unchecked Sendable {
     let port: Int
+    let tlsIdentity: SecIdentity?
     private let store: DataStore
-    private var serverFD: Int32 = -1
-    private let workers = DispatchQueue(label: "com.mindpalace.http", attributes: .concurrent)
+    private let workers = DispatchQueue(label: "com.mindpalace.server", attributes: .concurrent)
 
-    init(store: DataStore, port: Int) {
+    init(store: DataStore, port: Int, tlsIdentity: SecIdentity? = nil) {
         self.store = store
         self.port = port
+        self.tlsIdentity = tlsIdentity
     }
 
     // Blocking — call from a dedicated Thread (not the Swift cooperative pool).
     func run() throws {
-        serverFD = Darwin.socket(AF_INET, SOCK_STREAM, 0)
-        guard serverFD >= 0 else { throw ServerError.setup("socket() failed") }
+        let parameters: NWParameters
+        if let identity = tlsIdentity {
+            let tls = NWProtocolTLS.Options()
+            let secId = sec_identity_create(identity)!
+            sec_protocol_options_set_local_identity(tls.securityProtocolOptions, secId)
+            sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv12)
+            parameters = NWParameters(tls: tls, tcp: NWProtocolTCP.Options())
+        } else {
+            parameters = .tcp
+        }
 
-        var yes: Int32 = 1
-        Darwin.setsockopt(serverFD, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
+        guard let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
+            throw ServerError.setup("Invalid port \(port)")
+        }
 
-        var addr = sockaddr_in()
-        addr.sin_len    = UInt8(MemoryLayout<sockaddr_in>.size)
-        addr.sin_family = sa_family_t(AF_INET)
-        addr.sin_port   = UInt16(port).bigEndian
-        addr.sin_addr   = in_addr(s_addr: INADDR_ANY)
+        let listener: NWListener
+        do { listener = try NWListener(using: parameters, on: nwPort) }
+        catch { throw ServerError.setup("NWListener init failed on port \(port): \(error)") }
 
-        let bound = withUnsafeMutablePointer(to: &addr) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.bind(serverFD, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+        let scheme = tlsIdentity != nil ? "HTTPS" : "HTTP"
+        let semaphore = DispatchSemaphore(value: 0)
+        var failError: Error?
+
+        listener.stateUpdateHandler = { state in
+            switch state {
+            case .ready:
+                print("[MindPalace] \(scheme) server listening on :\(self.port)")
+            case .failed(let error):
+                failError = ServerError.setup("NWListener failed: \(error.localizedDescription)")
+                semaphore.signal()
+            case .cancelled:
+                semaphore.signal()
+            default: break
             }
         }
-        guard bound == 0 else {
-            throw ServerError.setup("bind() failed on port \(port): \(String(cString: strerror(errno)))")
-        }
-        guard Darwin.listen(serverFD, 128) == 0 else { throw ServerError.setup("listen() failed") }
 
-        while true {
-            let clientFD = Darwin.accept(serverFD, nil, nil)
-            if clientFD < 0 {
-                if errno == EINTR { continue }
-                break
-            }
-            workers.async { [weak self] in self?.handleConnection(clientFD) }
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else { return }
+            connection.start(queue: self.workers)
+            self.receiveRequest(connection: connection, buffer: Data())
         }
+
+        listener.start(queue: workers)
+        semaphore.wait()
+
+        if let error = failError { throw error }
     }
 
-    private func handleConnection(_ fd: Int32) {
-        defer { Darwin.close(fd) }
+    // Accumulate received bytes until we have a complete HTTP request, then respond.
+    private func receiveRequest(connection: NWConnection, buffer: Data) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] chunk, _, isComplete, error in
+            guard let self, error == nil else { connection.cancel(); return }
 
-        var buffer = [UInt8](repeating: 0, count: 1024 * 1024)  // 1 MB max
-        let bufSize = buffer.count
-        var totalRead = 0
+            var buf = buffer
+            if let chunk, !chunk.isEmpty { buf.append(chunk) }
 
-        while totalRead < bufSize {
-            let n = buffer.withUnsafeMutableBytes { ptr -> Int in
-                Darwin.read(fd, ptr.baseAddress!.advanced(by: totalRead), bufSize - totalRead)
+            if !buf.isEmpty {
+                let bytes = [UInt8](buf)
+                if let req = HTTPRequest(bytes: bytes, count: bytes.count) {
+                    let declared = Int(req.headers["content-length"] ?? "0") ?? 0
+                    if req.body.count >= declared {
+                        let wire = self.dispatch(req).wireBytes()
+                        connection.send(content: wire, completion: .contentProcessed { _ in
+                            connection.cancel()
+                        })
+                        return
+                    }
+                }
             }
-            if n <= 0 { break }
-            totalRead += n
 
-            // Stop reading once we have complete headers + declared body.
-            if let req = HTTPRequest(bytes: buffer, count: totalRead) {
-                let declared = Int(req.headers["content-length"] ?? "0") ?? 0
-                if req.body.count >= declared { break }
-            }
+            if isComplete { connection.cancel() }
+            else { self.receiveRequest(connection: connection, buffer: buf) }
         }
-
-        guard totalRead > 0, let req = HTTPRequest(bytes: buffer, count: totalRead) else { return }
-        let resp = dispatch(req)
-        let wire = resp.wireBytes()
-        wire.withUnsafeBytes { ptr in _ = Darwin.write(fd, ptr.baseAddress!, ptr.count) }
     }
 
     // ── Routing ────────────────────────────────────────────────────────────────
@@ -186,8 +204,10 @@ final class MindPalaceServer: @unchecked Sendable {
         case ("GET", "/"):               return bundleFile("index",    "html",  "text/html; charset=utf-8")
         case ("GET", "/sw.js"):          return bundleFile("sw",       "js",    "application/javascript")
         case ("GET", "/manifest.json"):  return bundleFile("manifest", "json",  "application/json")
-        case ("GET", "/icon.png"):       return bundleFile("icon",     "png",   "image/png")
-        case ("GET", "/home.png"):       return bundleFile("home",     "png",   "image/png")
+        case ("GET", "/icon.png"):             return bundleFile("icon",             "png", "image/png")
+        case ("GET", "/apple-touch-icon.png"): return bundleFile("apple-touch-icon", "png", "image/png")
+        case ("GET", "/home.png"):         return bundleFile("home",          "png",   "image/png")
+        case ("GET", "/home_portrait.png"): return bundleFile("home_portrait", "png",   "image/png")
 
         // Data API
         case ("GET", "/api/data"):
@@ -225,12 +245,15 @@ final class MindPalaceServer: @unchecked Sendable {
             if nid.hasPrefix("x-coredata://") { openNoteViaJXA(nid) }
             return HTTPResponse.ok
 
+        case ("GET", "/api/webloc"):
+            return handleWebloc(req.query["path"] ?? "")
+
         case ("POST", "/api/open-file"):
             return handleOpenFile(req.body)
 
         // File serving
         case ("GET", let p) where p.hasPrefix("/files/"):
-            return handleFileServe(String(p.dropFirst("/files/".count)))
+            return handleFileServe(String(p.dropFirst("/files/".count)), isLocal: isLocalRequest(req))
 
         default:
             return HTTPResponse.notFound
@@ -280,6 +303,17 @@ final class MindPalaceServer: @unchecked Sendable {
         return HTTPResponse.ok
     }
 
+    private func handleWebloc(_ relPath: String) -> HTTPResponse {
+        guard !relPath.isEmpty,
+              let absPath = resolveRelPath(relPath, config: store.config),
+              let data = FileManager.default.contents(atPath: absPath),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let urlStr = plist["URL"] as? String else {
+            return HTTPResponse.notFound
+        }
+        return HTTPResponse.json(["url": urlStr])
+    }
+
     private func handleOpenFile(_ body: Data) -> HTTPResponse {
         struct Req: Decodable { let path: String }
         guard let r = try? JSONDecoder().decode(Req.self, from: body) else {
@@ -293,7 +327,7 @@ final class MindPalaceServer: @unchecked Sendable {
         return HTTPResponse.ok
     }
 
-    private func handleFileServe(_ relPath: String) -> HTTPResponse {
+    private func handleFileServe(_ relPath: String, isLocal: Bool = false) -> HTTPResponse {
         let decoded = relPath
             .split(separator: "/", omittingEmptySubsequences: false)
             .compactMap { $0.removingPercentEncoding }
@@ -304,6 +338,20 @@ final class MindPalaceServer: @unchecked Sendable {
         }
 
         let ext = (absPath as NSString).pathExtension.lowercased()
+
+        // Video/audio files must never be loaded into memory — open natively instead.
+        // (The JS should already route these through /api/open-file; this is the safety net.)
+        let nativeMediaExts: Set<String> = ["mp4","mov","avi","mkv","m4v","wmv","flv","webm",
+                                            "mp3","m4a","aac","flac","wav","ogg","opus","aiff"]
+        if nativeMediaExts.contains(ext) {
+            if isLocal {
+                Task { @MainActor in NSWorkspace.shared.open(URL(fileURLWithPath: absPath)) }
+                return HTTPResponse.html("<html><body><script>history.back()</script></body></html>")
+            }
+            return HTTPResponse(status: 415, contentType: "text/plain",
+                                body: Data("Media files can only be opened on the host computer.".utf8))
+        }
+
         if textExts.contains(ext) {
             guard let text = try? String(contentsOfFile: absPath, encoding: .utf8) else {
                 return HTTPResponse.notFound
@@ -311,6 +359,13 @@ final class MindPalaceServer: @unchecked Sendable {
             return HTTPResponse.html(buildTextViewer(
                 filename: URL(fileURLWithPath: absPath).lastPathComponent,
                 ext: ext, text: text))
+        }
+
+        // Guard against loading very large files (>100 MB) into memory.
+        if let size = (try? FileManager.default.attributesOfItem(atPath: absPath))?[.size] as? Int,
+           size > 100 * 1024 * 1024 {
+            return HTTPResponse(status: 413, contentType: "text/plain",
+                                body: Data("File too large to serve in browser.".utf8))
         }
 
         guard let data = FileManager.default.contents(atPath: absPath) else {

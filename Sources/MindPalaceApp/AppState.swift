@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import ServiceManagement
 import UserNotifications
+import Security
 
 @MainActor
 final class AppState: ObservableObject {
@@ -12,6 +13,7 @@ final class AppState: ObservableObject {
     @Published var config: Config = DataStore.shared.config
     @Published var fdaGranted: Bool = true
     @Published var launchAtLogin: Bool = (SMAppService.mainApp.status == .enabled)
+    @Published var tlsEnabled: Bool = false
 
     private let store = DataStore.shared
     private var serverThread: Thread?
@@ -45,7 +47,15 @@ final class AppState: ObservableObject {
     func startServer() async {
         let notifGranted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         print("[MindPalace] Notifications \(notifGranted ? "granted" : "denied")")
-        let server = MindPalaceServer(store: store, port: store.config.port)
+
+        // TLS setup runs on a background thread; first run will show a keychain auth dialog.
+        let identity = await Task.detached(priority: .userInitiated) {
+            try? CertificateManager.shared.setup()
+        }.value
+        tlsEnabled = identity != nil
+        if !tlsEnabled { print("[MindPalace] TLS setup failed — falling back to plain HTTP") }
+
+        let server = MindPalaceServer(store: store, port: store.config.port, tlsIdentity: identity)
         let thread = Thread { [weak self] in
             do {
                 try server.run()
@@ -53,17 +63,29 @@ final class AppState: ObservableObject {
                 print("[MindPalace] Server stopped: \(error)")
                 Task { @MainActor [weak self] in
                     self?.serverRunning = false
-                    self?.scanState = .error("HTTP server failed: \(error.localizedDescription)")
+                    self?.scanState = .error("Server failed: \(error.localizedDescription)")
                 }
             }
         }
-        thread.name = "com.mindpalace.http"
+        thread.name = "com.mindpalace.server"
         thread.qualityOfService = .userInteractive
         thread.start()
         serverThread = thread
         serverRunning = true
         checkFDA()
         await reindex(source: .all)
+    }
+
+    // Force certificate regeneration (e.g. after network change). Restarts the server.
+    func regenerateCertificates() async {
+        let identity = await Task.detached(priority: .userInitiated) {
+            try? CertificateManager.shared.regenerate()
+        }.value
+        tlsEnabled = identity != nil
+        // The running server continues on the old cert until restart; prompt user.
+        scanState = tlsEnabled
+            ? .done
+            : .error("Certificate regeneration failed — restart the app to retry")
     }
 
     func reindex(source: ScanSource = .all) async {

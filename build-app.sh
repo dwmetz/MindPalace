@@ -20,7 +20,7 @@ cp "Support/Info.plist"                "$BUNDLE/Contents/Info.plist"
 cp "Support/AppIcon.icns"              "$BUNDLE/Contents/Resources/AppIcon.icns"
 
 # Copy web resources so Bundle.main can find them at runtime
-for f in index.html sw.js manifest.json icon.png home.png; do
+for f in index.html sw.js manifest.json icon.png home.png home_portrait.png apple-touch-icon.png; do
     cp "Sources/MindPalaceApp/Resources/$f" "$BUNDLE/Contents/Resources/"
 done
 

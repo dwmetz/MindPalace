@@ -50,10 +50,19 @@ struct MenuBarView: View {
     private var actionButtons: some View {
         Group {
             menuButton("Open in Browser", icon: "safari") {
-                NSWorkspace.shared.open(URL(string: "http://localhost:\(appState.config.port)")!)
+                let scheme = appState.tlsEnabled ? "https" : "http"
+                NSWorkspace.shared.open(URL(string: "\(scheme)://localhost:\(appState.config.port)")!)
             }
             menuButton(appState.launchAtLogin ? "Launch at Login  ✓" : "Launch at Login", icon: "power.circle") {
                 appState.setLaunchAtLogin(!appState.launchAtLogin)
+            }
+            if appState.tlsEnabled {
+                menuButton("Show CA Certificate in Finder", icon: "checkmark.seal") {
+                    NSWorkspace.shared.activateFileViewerSelecting([CertificateManager.shared.caCertURL])
+                }
+                menuButton("Regenerate Certificates…", icon: "arrow.clockwise.circle") {
+                    Task { await appState.regenerateCertificates() }
+                }
             }
         }
     }
@@ -111,7 +120,9 @@ struct MenuBarView: View {
         switch appState.scanState {
         case .idle:    return "Ready · \(appState.entryCount) entries"
         case .running: return "Scanning…"
-        case .done:    return "\(appState.entryCount) entries · :\(appState.config.port)"
+        case .done:
+            let scheme = appState.tlsEnabled ? "https" : "http"
+            return "\(appState.entryCount) entries · \(scheme)://:\(appState.config.port)"
         case .error(let msg): return msg
         }
     }

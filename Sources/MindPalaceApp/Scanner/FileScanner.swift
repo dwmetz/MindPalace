@@ -12,7 +12,12 @@ private let textExts: Set<String> = [
 
 private let docExts: Set<String> = ["pdf","docx","doc","pptx","rtf"]
 
-private let skipNames: Set<String> = [".DS_Store","Icon\r","Icon",".localized","Thumbs.db"]
+private let skipNames: Set<String> = [
+    ".DS_Store","Icon\r","Icon",".localized","Thumbs.db",
+    // Build artifacts & package caches — never useful to index, often enormous
+    "__pycache__","node_modules",".venv","venv","env",
+    "vendor","Pods",
+]
 
 private let icons: [String: String] = [
     "py":"🐍","ps1":"⚡","sh":"⚙️","bat":"⚡","cmd":"⚡",
@@ -88,9 +93,13 @@ private func countFiles(_ path: String, limit: Int) -> Int {
     var count = 0
     let fm = FileManager.default
     guard let enumerator = fm.enumerator(atPath: path) else { return 0 }
-    for case let name as String in enumerator {
-        if name.hasPrefix(".") { continue }
-        if !isDirectory(fm, path: "\(path)/\(name)") {
+    for case let rel as String in enumerator {
+        // Skip if any path component is hidden or in the skip list
+        let skip = rel.split(separator: "/").contains {
+            let c = String($0); return c.hasPrefix(".") || skipNames.contains(c)
+        }
+        if skip { continue }
+        if !isDirectory(fm, path: "\(path)/\(rel)") {
             count += 1
             if count > limit { return count }
         }
