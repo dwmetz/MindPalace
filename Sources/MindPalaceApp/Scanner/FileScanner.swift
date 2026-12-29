@@ -42,6 +42,13 @@ private let maxDepth = 10
 private let folderThreshold = 700
 private let textutilTimeout: TimeInterval = 20
 
+// "References" tree tidiness: the vault's CLAUDE.md is an ingest-instructions file,
+// never a search target; Clippings/Raw are staging folders worth showing only when
+// they actually hold something.
+private let referencesLabel = "References"
+private let referencesHiddenFiles: Set<String> = ["claude.md"]
+private let referencesHideWhenEmpty: Set<String> = ["clippings", "raw"]
+
 enum FileScanner {
     static func scan(config: Config) -> [Entry] {
         var results: [Entry] = []
@@ -73,6 +80,7 @@ private func walkSmart(path: String, base: String, label: String, depth: Int) ->
 
     for name in sorted {
         if name.hasPrefix(".") || skipNames.contains(name) { continue }
+        if label == referencesLabel && referencesHiddenFiles.contains(name.lowercased()) { continue }
         let fullPath = "\(path)/\(name)"
         var isDir: ObjCBool = false
         guard fm.fileExists(atPath: fullPath, isDirectory: &isDir) else { continue }
@@ -84,6 +92,8 @@ private func walkSmart(path: String, base: String, label: String, depth: Int) ->
                 continue
             }
             let (total, partial) = countFiles(fullPath)
+            if label == referencesLabel && total == 0 && !partial
+                && referencesHideWhenEmpty.contains(name.lowercased()) { continue }
             let summary = partial ? "\(total.formatted())+ files"
                         : total > 0 ? "\(total.formatted()) files" : "empty"
             results.append(makeFolderEntry(path: fullPath, summary: summary, base: base, label: label))
