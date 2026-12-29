@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+# CommandLineTools alone doesn't ship the SwiftUI macro plugin for the
+# current beta SDK — build with Xcode-beta's toolchain instead.
+export DEVELOPER_DIR="/Applications/Xcode-beta.app/Contents/Developer"
+
 PROJ_DIR="$(cd "$(dirname "$0")" && pwd)"
 APP_NAME="MindPalace"
 BUNDLE="$HOME/Applications/${APP_NAME}.app"
