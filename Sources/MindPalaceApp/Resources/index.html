@@ -1022,8 +1022,35 @@ function fileList(items){
   return `<table class="ledger file-list"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col" class="num">Size</th><th scope="col" class="num">Modified</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
+// ── Remember the current view ──────────────────────────────────────────────
+// Files open in place of this page, and Back reloads it. Keep the view in the
+// history entry so it can be restored.
+function saveView(){
+  try{
+    history.replaceState({view:{cat:activeCat, path:pathFilter, q:document.getElementById('q').value,
+      count:visibleCount, scroll:document.getElementById('main').scrollTop}}, '');
+  }catch(e){}
+}
+function leaveTo(url){ saveView(); location.href = url; }
+function restoreView(){
+  const v = history.state && history.state.view;
+  if(!v) return 0;
+  const btn = [...document.querySelectorAll('.filter-btn')].find(b=>b.dataset.cat===v.cat);
+  if(!btn) return 0;   // room was renamed or removed
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active', b===btn));
+  activeCat    = v.cat;
+  pathFilter   = v.path && DATA.some(e=>e.p===v.path || e.p.startsWith(v.path+'/')) ? v.path : null;
+  visibleCount = v.count || PER_PAGE;
+  document.getElementById('q').value = v.q || '';
+  return v.scroll || 0;
+}
+
 // ── Main render ─────────────────────────────────────────────────────────────
 function render(){
+  renderView();
+  saveView();
+}
+function renderView(){
   const qRaw   = document.getElementById('q').value;
   const q      = qRaw.trim();
   const terms  = getTerms(qRaw);
@@ -1278,7 +1305,9 @@ async function init(){
     DATA = payload.entries || [];
     META = payload.meta   || {};
     document.getElementById('error-view').style.display  = 'none';
+    const scroll = restoreView();
     render();
+    document.getElementById('main').scrollTop = scroll;
   } catch(e){
     document.getElementById('home-view').style.display    = 'none';
     document.getElementById('landing').style.display      = 'none';
@@ -1365,7 +1394,7 @@ async function openWebloc(relPath){
     const res = await fetch('/api/webloc?path=' + encodeURIComponent(relPath));
     if(!res.ok) return;
     const {url} = await res.json();
-    if(url){ isPWA ? (location.href = url) : window.open(url, '_blank'); }
+    if(url){ isPWA ? leaveTo(url) : window.open(url, '_blank'); }
   } catch(e){}
 }
 
@@ -1389,7 +1418,7 @@ function openURL(url, ext, relPath){
     openImgViewer(url);
   } else if(isPWA && !OFFICE_EXT.has(ext)){
     // Remote PWA (iPad): navigate in-app so swipe-back works
-    location.href = url;
+    leaveTo(url);
   } else {
     window.open(url,'_blank');
   }
