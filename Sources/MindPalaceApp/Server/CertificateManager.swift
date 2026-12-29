@@ -22,11 +22,19 @@ final class CertificateManager {
     // Exposed so the menu bar can reveal it in Finder for sharing with other devices.
     var caCertURL: URL { certsDir.appendingPathComponent("MindPalaceCA.crt") }
 
+    // Apple's trust evaluation rejects TLS server certs valid for more than 825 days,
+    // even under a user-trusted CA. Stay under that and renew at startup.
+    private static let serverCertDays = 820
+    private static let maxServerCertDays = 825
+    private static let renewBeforeDays = 30
+
     private let certsDir: URL
     private var caKeyURL:    URL { certsDir.appendingPathComponent("ca.key") }
     private var serverCertURL: URL { certsDir.appendingPathComponent("server.crt") }
     private var serverKeyURL:  URL { certsDir.appendingPathComponent("server.key") }
     private var p12URL:        URL { certsDir.appendingPathComponent("server.p12") }
+
+    private let openssl = "/usr/bin/openssl"
 
     private init() {
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -40,6 +48,11 @@ final class CertificateManager {
         if !FileManager.default.fileExists(atPath: p12URL.path) {
             try generateCerts()
             try installCATrust()
+        } else if serverCertNeedsRenewal() {
+            // Keep the existing CA so devices that already trust it need no changes.
+            // On failure the old cert is untouched, so carry on with it.
+            do { try issueServerCert() }
+            catch { print("[MindPalace] Server certificate renewal failed: \(error.localizedDescription)") }
         }
         return try loadIdentity()
     }
@@ -57,21 +70,7 @@ final class CertificateManager {
     // MARK: - Private
 
     private func generateCerts() throws {
-        let openssl = "/usr/bin/openssl"
-        let csrURL  = certsDir.appendingPathComponent("server.csr")
-        let extURL  = certsDir.appendingPathComponent("server.ext")
-
-        // Build Subject Alternative Names: loopback + Bonjour hostname + all current LAN IPs
-        var sans = ["IP:127.0.0.1", "DNS:localhost"]
-        let bonjour = bonjourHostname()
-        if !bonjour.isEmpty { sans.append("DNS:\(bonjour)") }
-        sans += currentLANIPs().map { "IP:\($0)" }
-
-        try sans.joined(separator: ",")
-            .wrappedInSANLine()
-            .write(to: extURL, atomically: true, encoding: .utf8)
-
-        // 1. CA key + self-signed root cert (10-year validity)
+        // CA key + self-signed root cert (10-year validity)
         try runProcess(openssl, ["genrsa", "-out", caKeyURL.path, "2048"])
         try runProcess(openssl, [
             "req", "-new", "-x509",
@@ -81,40 +80,82 @@ final class CertificateManager {
             "-subj", "/CN=MindPalace Local CA/O=MindPalace"
         ])
 
-        // 2. Server key + CSR
-        try runProcess(openssl, ["genrsa", "-out", serverKeyURL.path, "2048"])
+        try issueServerCert()
+    }
+
+    // True when the server cert is close to expiry, or lasts longer than Apple allows.
+    private func serverCertNeedsRenewal() -> Bool {
+        // `openssl x509 -checkend N` exits 0 when the cert is still valid N seconds from now.
+        func validIn(days: Int) -> Bool {
+            (try? runProcess(openssl, ["x509", "-in", serverCertURL.path, "-noout",
+                                       "-checkend", String(days * 86_400)])) != nil
+        }
+        return !validIn(days: Self.renewBeforeDays) || validIn(days: Self.maxServerCertDays)
+    }
+
+    // Issues a server cert from the existing CA. Files are built in a staging directory
+    // and moved into place only once every step has succeeded.
+    private func issueServerCert() throws {
+        let fm = FileManager.default
+        let staging = certsDir.appendingPathComponent("staging-\(UUID().uuidString)")
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: staging) }
+
+        let csrURL  = staging.appendingPathComponent("server.csr")
+        let extURL  = staging.appendingPathComponent("server.ext")
+        let newCert = staging.appendingPathComponent("server.crt")
+        let newKey  = staging.appendingPathComponent("server.key")
+        let newP12  = staging.appendingPathComponent("server.p12")
+
+        // Build Subject Alternative Names: loopback + Bonjour hostname + all current LAN IPs
+        var sans = ["IP:127.0.0.1", "DNS:localhost"]
+        let bonjour = bonjourHostname()
+        if !bonjour.isEmpty { sans.append("DNS:\(bonjour)") }
+        sans += currentLANIPs().map { "IP:\($0)" }
+
+        try (sans.joined(separator: ",").wrappedInSANLine() + "\nextendedKeyUsage = serverAuth\n")
+            .write(to: extURL, atomically: true, encoding: .utf8)
+
+        // 1. Server key + CSR
+        try runProcess(openssl, ["genrsa", "-out", newKey.path, "2048"])
         try runProcess(openssl, [
             "req", "-new",
-            "-key", serverKeyURL.path,
+            "-key", newKey.path,
             "-out", csrURL.path,
             "-subj", "/CN=localhost/O=MindPalace"
         ])
 
-        // 3. Sign server cert with the CA, injecting the SAN extension
+        // 2. Sign server cert with the CA, injecting the SAN extension
         try runProcess(openssl, [
             "x509", "-req",
             "-in", csrURL.path,
             "-CA", caCertURL.path,
             "-CAkey", caKeyURL.path,
             "-CAcreateserial",
-            "-out", serverCertURL.path,
-            "-days", "3650",
+            "-out", newCert.path,
+            "-days", String(Self.serverCertDays),
             "-extfile", extURL.path
         ])
 
-        // 4. Bundle cert + key into PKCS12 for SecPKCS12Import
+        // 3. Bundle cert + key into PKCS12 for SecPKCS12Import
         try runProcess(openssl, [
             "pkcs12", "-export",
-            "-in", serverCertURL.path,
-            "-inkey", serverKeyURL.path,
-            "-out", p12URL.path,
+            "-in", newCert.path,
+            "-inkey", newKey.path,
+            "-out", newP12.path,
             "-passout", "pass:mindpalace-local"
         ])
 
-        // Clean up temp files
-        for tmp in [csrURL, extURL] { try? FileManager.default.removeItem(at: tmp) }
+        // p12 is what the server loads, so it goes first.
+        for (new, dest) in [(newP12, p12URL), (newKey, serverKeyURL), (newCert, serverCertURL)] {
+            if fm.fileExists(atPath: dest.path) {
+                _ = try fm.replaceItemAt(dest, withItemAt: new)
+            } else {
+                try fm.moveItem(at: new, to: dest)
+            }
+        }
 
-        print("[MindPalace] TLS certificates generated at \(certsDir.path)")
+        print("[MindPalace] TLS server certificate issued at \(certsDir.path)")
         print("[MindPalace] SANs: \(sans.joined(separator: ", "))")
     }
 
