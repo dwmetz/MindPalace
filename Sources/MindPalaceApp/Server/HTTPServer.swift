@@ -182,8 +182,9 @@ final class MindPalaceServer: @unchecked Sendable {
                     let declared = Int(req.headers["content-length"] ?? "0") ?? 0
                     if req.body.count >= declared {
                         let wire = self.dispatch(req).wireBytes()
-                        connection.send(content: wire, completion: .contentProcessed { _ in
-                            connection.cancel()
+                        connection.send(content: wire, contentContext: .finalMessage, isComplete: true,
+                                        completion: .contentProcessed { error in
+                            if error != nil { connection.cancel() } else { self.closeAfterDelivery(connection) }
                         })
                         return
                     }
@@ -193,6 +194,18 @@ final class MindPalaceServer: @unchecked Sendable {
             if isComplete { connection.cancel() }
             else { self.receiveRequest(connection: connection, buffer: buf) }
         }
+    }
+
+    // contentProcessed only means the data was queued. Cancelling then can drop the
+    // end of a large response, so wait for the client to close (or give up).
+    private func closeAfterDelivery(_ connection: NWConnection) {
+        workers.asyncAfter(deadline: .now() + 60) { connection.cancel() }
+        func drain() {
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { _, _, isComplete, error in
+                if isComplete || error != nil { connection.cancel() } else { drain() }
+            }
+        }
+        drain()
     }
 
     // ── Routing ────────────────────────────────────────────────────────────────
