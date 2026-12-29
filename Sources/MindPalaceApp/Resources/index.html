@@ -159,27 +159,119 @@ header{
 }
 .folder-card{
   position:relative;
-  padding:14px 14px 11px;
+  padding:13px 14px 12px;
   border:1px solid var(--border);
-  border-left-width:3px;
   background:var(--surface);
-  border-radius:var(--radius);
+  border-radius:6px;
   cursor:pointer;
-  transition:background .12s,border-color .12s;
-  display:flex;flex-direction:column;gap:10px;
-  min-height:72px;
+  transition:background .15s,border-color .15s;
+  display:flex;flex-direction:column;
+  min-width:0;
 }
-.folder-card:hover{background:var(--surface2)}
+.folder-card:hover,.folder-card:focus-visible{background:var(--surface2);border-color:var(--amber-dim);outline:none}
+.folder-card:focus-visible{border-color:var(--amber)}
 .folder-card-name{
   font-size:13px;color:var(--text);line-height:1.35;
-  word-break:break-word;flex:1;
+  overflow-wrap:anywhere;padding-right:20px;
 }
-.folder-card-footer{
-  display:flex;align-items:center;justify-content:space-between;
+.folder-card-count,.folder-card-newest{font-size:11px;color:#a0927f}
+.folder-card-count{margin:3px 0 14px;flex:1}
+.folder-card-newest{margin-top:8px}
+.room-title{flex-wrap:wrap}
+.view-toggle{display:inline-flex;margin-left:8px;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.view-toggle button{background:none;border:none;color:#a0927f;padding:5px 8px;line-height:0}
+.view-toggle button+button{border-left:1px solid var(--border)}
+.view-toggle button:hover{color:var(--amber)}
+.view-toggle button[aria-pressed="true"]{background:#2a1d0d;color:var(--amber)}
+.view-toggle button:focus-visible,.ledger th button:focus-visible{outline:1px solid var(--amber);outline-offset:-1px}
+.ledger{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.ledger th{font-weight:400;text-align:left;padding:0}
+.ledger th button{background:none;border:none;color:#a0927f;font-size:11px;padding:6px 10px;width:100%;text-align:left}
+.ledger th button:hover,.ledger th[aria-sort] button{color:var(--amber)}
+.ledger th:nth-child(2){color:#a0927f;font-size:11px;padding:6px 10px;width:26%}
+.ledger th:nth-child(3){width:110px}.ledger th:nth-child(4){width:110px}.ledger th:nth-child(5){width:36px}
+.ledger .num,.ledger th.num button{text-align:right}
+.ledger td{padding:10px;border-top:1px solid var(--border2);overflow-wrap:anywhere}
+.ledger td.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ledger td.when{color:#a0927f;font-size:12px}
+.file-list th{color:#a0927f;font-size:11px;padding:6px 10px}
+.ledger.file-list th:nth-child(2){width:90px}
+.file-list td.kind{color:#a0927f;font-size:12px}
+.file-list .fl-name{display:flex;align-items:flex-start;gap:10px;color:var(--text);text-decoration:none;min-width:0}
+.file-list .fl-name svg{flex-shrink:0;margin-top:1px;color:#a0927f}
+.file-list .is-folder .fl-name svg{color:var(--amber)}
+.file-list .ledger-row:hover .fl-name,.file-list .fl-name:focus-visible{color:var(--hl-fg)}
+.file-list .fl-name:focus-visible{outline:1px solid var(--amber);outline-offset:3px}
+.entry .folder-open-btn{color:var(--amber);opacity:.6}
+.entry .folder-open-btn:hover,.entry .folder-open-btn:focus-visible{opacity:1}
+.entry .folder-open-btn svg{display:block}
+.ledger-row{cursor:pointer;transition:background .15s}
+.ledger-row:hover,.ledger-row:focus-visible{background:var(--surface2);outline:none}
+.ledger-row:focus-visible td{border-color:var(--amber)}
+.ledger-row:hover td:first-child,.ledger-row:focus-visible td:first-child{color:var(--hl-fg)}
+.ledger-row td:last-child{padding:0}
+.ledger-row .folder-open-btn{color:var(--amber);opacity:.75;vertical-align:middle}
+.ledger-row .folder-open-btn svg{display:block}
+@media (max-width:520px){
+  .ledger th:nth-child(2),.ledger td:nth-child(2){display:none}
+  .room-section:has(.ledger:not(.file-list)) .mix-legend{display:none}
+  .room-section:has(.ledger:not(.file-list)) .view-toggle{margin-left:auto}
+  .ledger th:nth-child(3){width:78px}.ledger th:nth-child(4){width:86px}
+  .ledger td,.ledger th button{padding-left:6px;padding-right:6px}
 }
-.folder-card-count{font-size:10px;color:var(--muted);letter-spacing:.03em}
+.cold-title{font-family:var(--serif);font-size:18px;color:#a0927f;margin:26px 0 10px;display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px}
+.cold-title small{font-family:var(--font);font-size:11px}
+.cold-list{display:flex;flex-wrap:wrap;gap:8px}
+.cold-chip{
+  display:inline-flex;align-items:center;gap:10px;max-width:100%;
+  padding:8px 11px;font-size:12px;color:#c9bba6;
+  border:1px solid var(--border);border-radius:6px;background:var(--surface);
+  cursor:pointer;transition:background .15s,border-color .15s;
+}
+.cold-chip>span:first-child{overflow-wrap:anywhere;min-width:0}
+.cold-chip-meta{font-size:11px;color:#a0927f;white-space:nowrap}
+.cold-chip:hover,.cold-chip:focus-visible{background:var(--surface2);border-color:var(--amber-dim);outline:none}
+.cold-chip:focus-visible{border-color:var(--amber)}
+.cold-chip .folder-open-btn{color:var(--amber);opacity:.75;padding:0}
+.cold-chip .folder-open-btn svg{display:block;width:13px;height:13px}
+.mix-bar{display:flex;gap:2px;height:4px;background:var(--border2);border-radius:1px;overflow:hidden}
+.mix-bar i{display:block;min-width:2px}
+.mix-docs{background:#e3a84a}.mix-code{background:#8a9bb0}.mix-data{background:#a8683a}.mix-other{background:#4a4038}
+.mix-legend{margin-left:auto;display:flex;flex-wrap:wrap;gap:4px 12px;text-transform:none;letter-spacing:0;color:#a0927f}
+.mix-legend span{display:inline-flex;align-items:center;gap:5px}
+.mix-legend i{width:8px;height:8px}
+.folder-card .folder-open-btn{position:absolute;top:9px;right:8px;color:var(--amber);opacity:.75}
+.folder-card .folder-open-btn svg{display:block}
+@media (hover:hover){
+  .ledger-row .folder-open-btn{opacity:0}
+  .ledger-row:hover .folder-open-btn,.ledger-row:focus-within .folder-open-btn{opacity:.75}
+  .ledger-row .folder-open-btn:hover,.ledger-row .folder-open-btn:focus-visible{opacity:1}
+  .cold-chip .folder-open-btn{opacity:0}
+  .cold-chip:hover .folder-open-btn,.cold-chip:focus-within .folder-open-btn{opacity:.75}
+  .cold-chip .folder-open-btn:hover,.cold-chip .folder-open-btn:focus-visible{opacity:1}
+  .folder-card .folder-open-btn{opacity:0}
+  .folder-card:hover .folder-open-btn,.folder-card:focus-within .folder-open-btn{opacity:.75}
+  .folder-card .folder-open-btn:hover,.folder-card .folder-open-btn:focus-visible{opacity:1}
+}
 .folder-open-btn{background:none;border:none;cursor:pointer;font-size:13px;padding:2px 4px;border-radius:var(--radius);opacity:.4;transition:opacity .15s,transform .1s;line-height:1;flex-shrink:0}
 .folder-open-btn:hover{opacity:1;transform:scale(1.15)}
+
+/* ── FOLDER PREVIEW ── */
+.folder-preview{margin:18px 0 14px;padding:16px 18px;background:var(--surface);border:1px solid var(--border);border-radius:6px}
+.fp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.fp-name{font-family:var(--serif);font-size:22px;line-height:1.2;color:var(--amber);overflow-wrap:anywhere}
+.fp-sub{font-size:11px;color:#a0927f;margin-top:4px}
+.folder-preview .fp-finder{opacity:1;transform:none;line-height:1.2;display:inline-flex;align-items:center;gap:7px;flex-shrink:0;padding:6px 10px;font-size:11px;color:var(--amber);background:none;border:1px solid var(--border);border-radius:var(--radius);transition:background .15s,border-color .15s}
+.folder-preview .fp-finder:hover,.folder-preview .fp-finder:focus-visible{background:var(--surface2);border-color:var(--amber-dim);outline:none}
+.folder-preview .mix-bar{margin:14px 0 9px}
+.folder-preview .mix-legend{margin:0;font-size:11px}
+.fp-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:16px 28px;margin-top:18px}
+.fp-title{font-size:11px;color:#a0927f;padding-bottom:6px;border-bottom:1px solid var(--border2)}
+.fp-item{display:flex;justify-content:space-between;gap:12px;width:100%;padding:7px 0;font-size:12px;color:var(--text);text-align:left;text-decoration:none}
+.fp-item span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fp-item span:last-child{flex-shrink:0;font-size:11px;color:#a0927f}
+.fp-item:hover span:first-child,.fp-item:focus-visible span:first-child{color:var(--hl-fg)}
+.fp-item:focus-visible{outline:1px solid var(--amber);outline-offset:2px}
 
 /* ── RESULTS VIEW ── */
 #results-view{padding:4px 24px 40px;display:none}
@@ -618,6 +710,13 @@ function score(e, terms){
 }
 
 // ── Landing dashboard ──────────────────────────────────────────────────────
+// Files sitting directly in a room's root folder: listed below the folders, not as cards
+function isLooseFile(e){ return e.type==='file' && e.p.split('/').length===2; }
+function looseFiles(cat){
+  const files = DATA.filter(e=>e.c===cat && isLooseFile(e)).sort((a,b)=>a.n.localeCompare(b.n));
+  return files.length ? `<div class="cold-title">Loose files</div>${fileList(files)}` : '';
+}
+
 function buildRoomMap(){
   const rooms = {};
   DATA.forEach(e=>{
@@ -626,18 +725,165 @@ function buildRoomMap(){
     const sub   = parts[1];
     if(!sub) return;
     if(!rooms[cat]) rooms[cat]={};
-    if(!rooms[cat][sub]) rooms[cat][sub]={ label:sub, path:`${cat}/${sub}`, count:0, size:'' };
-    rooms[cat][sub].count++;
+    if(isLooseFile(e)) return;
+    if(!rooms[cat][sub]) rooms[cat][sub]={ label:sub, path:`${cat}/${sub}`, count:0, size:'',
+      files:0, newest:'', mix:{docs:0,code:0,data:0,other:0} };
+    const r = rooms[cat][sub];
+    r.count++;
+    if(e.type==='file'){
+      r.files++;
+      r.mix[MIX_OF[(e.e||'').toLowerCase()]||'other']++;
+      if(e.d > r.newest) r.newest = e.d;
+    }
     // If this IS the folder entry at depth-1, grab the size string
     if(e.type==='folder' && parts.length===2) rooms[cat][sub].size = e.s;
   });
   return rooms;
 }
 
+// ── Folder card ────────────────────────────────────────────────────────────
+const MIX_LABELS = {docs:'documents', code:'code', data:'data', other:'other'};
+const MIX_OF = {};
+Object.entries({
+  docs:'md txt pdf docx doc pptx ppt rtf rst tex webloc url pages key',
+  code:'py ps1 psm1 sh bash bat cmd command js ts css html htm swift rb java c cpp h go rs php pl sql r tf ipynb yar yara rule rules sigma',
+  data:'json jsonl xml yml yaml csv tsv log xlsx xls db sqlite sqlitedb plist toml conf cfg ini pcap pcapng evtx',
+}).forEach(([kind,exts])=>exts.split(' ').forEach(x=>{MIX_OF[x]=kind;}));
+
+function shortDate(d){
+  const [y,m,day] = d.split('-').map(Number);
+  const mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1];
+  return y===new Date().getFullYear() ? `${mon} ${day}` : `${mon} ${y}`;
+}
+
+function mixLegend(){
+  return `<span class="mix-legend">${Object.entries(MIX_LABELS).map(([k,l])=>
+    `<span><i class="mix-${k}"></i>${l}</span>`).join('')}</span>`;
+}
+
+function folderCount(sub){
+  return (sub.size || (sub.count ? `${sub.count} files` : '')).replace(/^1 files$/,'1 file');
+}
+// Allow long names to wrap after separators instead of mid-word
+function folderName(sub){ return esc(sub.label).replace(/([_-])/g,'$1<wbr>'); }
+function finderBtn(sub){
+  return IS_LOCAL ? `<button class="folder-open-btn" data-folderpath="${esc(sub.path)}" title="Open in Finder" aria-label="Open ${esc(sub.label)} in Finder" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M11 13l9-9M15 4h5v5"/></svg></button>` : '';
+}
+
+function mixBar(sub){
+  const parts = Object.entries(sub.mix).filter(([,n])=>n);
+  if(!parts.length) return '<div class="mix-bar"></div>';
+  const desc = `${sub.files.toLocaleString()} indexed: ` + parts.map(([k,n])=>`${n.toLocaleString()} ${MIX_LABELS[k]}`).join(', ');
+  return `<div class="mix-bar" role="img" aria-label="${desc}" title="${desc}">${parts.map(([k,n])=>`<i class="mix-${k}" style="flex:${n}"></i>`).join('')}</div>`;
+}
+
+function folderCard(sub){
+  let mix = '';
+  if(sub.files){
+    mix = `${mixBar(sub)}
+      <div class="folder-card-newest">Newest file ${shortDate(sub.newest)}</div>`;
+  } else if(/files?$/.test(sub.size)){
+    mix = `<div class="mix-bar"></div><div class="folder-card-newest">Contents not indexed</div>`;
+  }
+  return `<div class="folder-card" data-path="${esc(sub.path)}" tabindex="0" role="link">
+    <div class="folder-card-name">${folderName(sub)}</div>
+    <div class="folder-card-count">${esc(folderCount(sub))}</div>
+    ${mix}${finderBtn(sub)}
+  </div>`;
+}
+
+function coldChip(sub){
+  return `<div class="cold-chip" data-path="${esc(sub.path)}" tabindex="0" role="link">
+    <span>${folderName(sub)}</span>
+    <span class="cold-chip-meta">${esc(folderCount(sub))}, ${shortDate(sub.newest)}</span>${finderBtn(sub)}
+  </div>`;
+}
+
+// A folder is cold when its newest indexed file is older than this. Folders with
+// nothing indexed have no date to judge by, so they stay with the active ones.
+const COLD_AFTER_MONTHS = 6;
+// Only rooms of ongoing work: reference and sample files are meant to sit unchanged.
+const COLD_ROOMS = new Set(['Projects']);
+function folderSection(cat, subs){
+  const all = Object.values(subs).sort((a,b)=>a.label.localeCompare(b.label));
+  const c = new Date();
+  c.setMonth(c.getMonth()-COLD_AFTER_MONTHS);
+  const cutoff = [c.getFullYear(), c.getMonth()+1, c.getDate()].map(n=>String(n).padStart(2,'0')).join('-');
+  const isCold = x => COLD_ROOMS.has(cat) && x.newest && x.newest < cutoff;
+  let active = all.filter(x=>!isCold(x)), cold = all.filter(isCold);
+  if(!active.length){ active = all; cold = []; }
+  let html = `<div class="folder-grid">${active.map(folderCard).join('')}</div>`;
+  if(cold.length) html += `<div class="cold-title">Cold cases <small>no new files in ${COLD_AFTER_MONTHS} months</small></div>
+    <div class="cold-list">${cold.map(coldChip).join('')}</div>`;
+  return html;
+}
+
+// ── Ledger ─────────────────────────────────────────────────────────────────
+let roomView = 'cards';
+try{ if(localStorage.getItem('mp-room-view')==='ledger') roomView = 'ledger'; }catch(e){}
+let ledgerSort = {key:'newest', dir:-1};
+
+const LEDGER_KEYS = {
+  label:  (a,b)=>a.label.localeCompare(b.label),
+  files:  (a,b)=>ledgerCount(a)-ledgerCount(b),
+  newest: (a,b)=>a.newest<b.newest ? -1 : a.newest>b.newest ? 1 : 0,
+};
+function ledgerCount(sub){
+  const m = folderCount(sub).match(/^([\d,]+)\+? files?$/);
+  return m ? Number(m[1].replace(/,/g,'')) : 0;
+}
+
+function viewToggle(){
+  const btn = (view,label,path)=>`<button type="button" data-view="${view}" aria-pressed="${roomView===view}" title="${label}" aria-label="${label}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg></button>`;
+  return `<span class="view-toggle">${btn('cards','Card view','M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z')}${btn('ledger','Ledger view','M4 6h16M4 12h16M4 18h16')}</span>`;
+}
+
+function ledger(subs){
+  const {key,dir} = ledgerSort;
+  const rows = Object.values(subs).sort((a,b)=>dir*LEDGER_KEYS[key](a,b) || LEDGER_KEYS.label(a,b));
+  const th = (k,label,cls='')=>`<th scope="col" class="${cls}"${k===key?` aria-sort="${dir>0?'ascending':'descending'}"`:''}><button type="button" data-sort="${k}">${label}${k===key?(dir>0?' ↑':' ↓'):''}</button></th>`;
+  return `<table class="ledger"><thead><tr>${th('label','Name')}<th scope="col">Contents</th>${th('files','Files','num')}${th('newest','Newest','num')}<th></th></tr></thead><tbody>${
+    rows.map(sub=>`<tr class="ledger-row" data-path="${esc(sub.path)}" tabindex="0">
+      <td>${folderName(sub)}</td><td>${mixBar(sub)}</td>
+      <td class="num">${esc(folderCount(sub).replace(/ files?$/,''))}</td>
+      <td class="num when">${sub.newest ? shortDate(sub.newest) : '—'}</td><td>${finderBtn(sub)}</td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+function wireRoomControls(cat){
+  const landing = document.getElementById('landing');
+  landing.querySelectorAll('.view-toggle button').forEach(b=>b.addEventListener('click',()=>{
+    roomView = b.dataset.view;
+    try{ localStorage.setItem('mp-room-view', roomView); }catch(e){}
+    renderRoom(cat);
+    landing.querySelector(`[data-view="${roomView}"]`)?.focus();
+  }));
+  landing.querySelectorAll('.ledger th button').forEach(b=>b.addEventListener('click',()=>{
+    const k = b.dataset.sort;
+    ledgerSort = {key:k, dir: k===ledgerSort.key ? -ledgerSort.dir : (k==='label' ? 1 : -1)};
+    renderRoom(cat);
+    landing.querySelector(`[data-sort="${k}"]`)?.focus();
+  }));
+}
+
+function wireFolderCards(){
+  document.querySelectorAll('.folder-card,.cold-chip,.ledger-row[data-path]').forEach(card=>{
+    const open = ()=>{ pathFilter=card.dataset.path; visibleCount=PER_PAGE; render(); };
+    card.addEventListener('click', e=>{
+      const btn = e.target.closest('.folder-open-btn');
+      if(btn){
+        fetch('/api/open-file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:btn.dataset.folderpath})});
+        return;
+      }
+      open();
+    });
+    card.addEventListener('keydown', e=>{ if(e.key==='Enter' && e.target===card){ e.preventDefault(); open(); } });
+  });
+}
+
 function renderRoom(cat){
   const rooms = buildRoomMap();
   const subs  = rooms[cat];
-  const [accent] = CAT_STYLE[cat] || ['#7a6e60','#1b1612'];
   const color = CAT_DOT_COLORS[cat]||'#7a6e60';
   if(!subs){
     document.getElementById('landing').innerHTML=`<div class="empty">No sub-folders found.</div>`;
@@ -645,31 +891,11 @@ function renderRoom(cat){
   }
   let html=`<div style="padding:20px 24px 40px"><div class="room-section">
     <div class="room-title">
-      <span class="room-title-dot" style="background:${color}"></span>${esc(cat)}
-    </div><div class="folder-grid">`;
-  Object.values(subs).sort((a,b)=>a.label.localeCompare(b.label)).forEach(sub=>{
-    const countStr = sub.size || (sub.count ? `${sub.count} files` : '');
-    const openBtn = IS_LOCAL ? `<button class="folder-open-btn" data-folderpath="${esc(sub.path)}" title="Open in Finder" type="button">🚪</button>` : '';
-    html += `<div class="folder-card" data-path="${esc(sub.path)}" style="border-left-color:${accent}">
-      <div class="folder-card-name">${esc(sub.label)}</div>
-      <div class="folder-card-footer">
-        <span class="folder-card-count">${esc(countStr)}</span>
-        ${openBtn}
-      </div>
-    </div>`;
-  });
-  html+=`</div></div></div>`;
+      <span class="room-title-dot" style="background:${color}"></span>${esc(cat)}${mixLegend()}${viewToggle()}
+    </div>${!Object.keys(subs).length ? '' : roomView==='ledger' ? ledger(subs) : folderSection(cat, subs)}${looseFiles(cat)}</div></div>`;
   document.getElementById('landing').innerHTML=html;
-  document.querySelectorAll('.folder-card').forEach(card=>{
-    card.addEventListener('click', e=>{
-      const btn = e.target.closest('.folder-open-btn');
-      if(btn){
-        fetch('/api/open-file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:btn.dataset.folderpath})});
-        return;
-      }
-      pathFilter=card.dataset.path; visibleCount=PER_PAGE; render();
-    });
-  });
+  wireFolderCards();
+  wireRoomControls(cat);
 }
 
 function renderLanding(){
@@ -696,38 +922,12 @@ function renderLanding(){
       <div class="room-title">
         <span class="room-title-dot" style="background:${color}"></span>
         ${esc(cat)}
-      </div>
-      <div class="folder-grid">`;
-    const [accent] = CAT_STYLE[cat] || ['#7a6e60','#1b1612'];
-    Object.values(subs).sort((a,b)=>a.label.localeCompare(b.label)).forEach(sub=>{
-      const countStr = sub.size || (sub.count ? `${sub.count} files` : '');
-      const openBtn = IS_LOCAL ? `<button class="folder-open-btn" data-folderpath="${esc(sub.path)}" title="Open in Finder" type="button">🚪</button>` : '';
-      html += `<div class="folder-card" data-path="${esc(sub.path)}" style="border-left-color:${accent}">
-        <div class="folder-card-name">${esc(sub.label)}</div>
-        <div class="folder-card-footer">
-          <span class="folder-card-count">${esc(countStr)}</span>
-          ${openBtn}
-        </div>
-      </div>`;
-    });
-    html += `</div></div>`;
+      </div>${folderSection(cat, subs)}</div>`;
   }
   html += `</div>`;
   document.getElementById('landing').innerHTML = html;
 
-  // Wire folder card clicks
-  document.querySelectorAll('.folder-card').forEach(card=>{
-    card.addEventListener('click', e=>{
-      const btn = e.target.closest('.folder-open-btn');
-      if(btn){
-        fetch('/api/open-file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:btn.dataset.folderpath})});
-        return;
-      }
-      pathFilter = card.dataset.path;
-      visibleCount = PER_PAGE;
-      render();
-    });
-  });
+  wireFolderCards();
 }
 
 
@@ -747,7 +947,7 @@ function renderEntry(e, terms){
     if(snip) preview=`<div class="preview">${snip}</div>`;
   }
   const openFolderBtn = (isFolder && IS_LOCAL)
-    ? `<button class="folder-open-btn" data-folderpath="${esc(e.p)}" title="Open in Finder" type="button">🚪</button>` : '';
+    ? finderBtn({path:e.p, label:e.n}) : '';
   const tagsHtml = (e.tags && e.tags.length)
     ? e.tags.map(t=>`<span class="tag-chip" data-tag="${esc(t.toLowerCase())}">#${esc(t.toLowerCase())}</span>`).join('')
     : '';
@@ -761,6 +961,65 @@ function renderEntry(e, terms){
   <div class="entry-meta">${sizePill}${extPill}<span class="pill">${esc(e.d)}</span>${tagsHtml}</div>
   ${preview}
 </div>`;
+}
+
+// ── Folder preview ─────────────────────────────────────────────────────────
+const PREVIEW_ITEMS = 4;
+function folderPreview(path){
+  const self = DATA.find(e=>e.type==='folder' && e.p===path);
+  if(!self) return '';
+  const sub = {label:self.n, path, size:self.s, files:0, mix:{docs:0,code:0,data:0,other:0}};
+  const folders = [], files = [];
+  DATA.forEach(e=>{
+    if(!e.p.startsWith(path+'/')) return;
+    if(e.type==='file'){
+      files.push(e);
+      sub.files++;
+      sub.mix[MIX_OF[(e.e||'').toLowerCase()]||'other']++;
+    } else if(e.type==='folder' && !e.p.slice(path.length+1).includes('/')) folders.push(e);
+  });
+  const facts = [folderCount(sub)];
+  if(folders.length) facts.push(`${folders.length} folder${folders.length!==1?'s':''}`);
+  if(!sub.files && /files$/.test(self.s||'')) facts.push('contents not indexed');
+
+  const item = (e,right)=>`<a class="fp-item" href="#" data-open="${esc(e.p)}" data-type="${esc(e.type)}" title="${esc(e.p)}"><span>${esc(e.n)}</span><span>${esc(right)}</span></a>`;
+  const col  = (title,items)=>`<div><div class="fp-title">${title}</div>${items.join('')}</div>`;
+  const size = e => ledgerCount({size:e.s});
+  const cols = [];
+  if(folders.length > 1) cols.push(col('Largest folders',
+    [...folders].sort((a,b)=>size(b)-size(a) || a.n.localeCompare(b.n)).slice(0,PREVIEW_ITEMS)
+      .map(e=>item(e, folderCount({size:e.s})))));
+  // Skip when every file is already visible in a short list just below
+  if(files.length && (folders.length || files.length > 8)) cols.push(col('Newest files',
+    [...files].sort((a,b)=>b.d.localeCompare(a.d) || a.n.localeCompare(b.n)).slice(0,PREVIEW_ITEMS)
+      .map(e=>item(e, shortDate(e.d)))));
+
+  const finder = IS_LOCAL ? `<button class="folder-open-btn fp-finder" data-folderpath="${esc(path)}" type="button"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M11 13l9-9M15 4h5v5"/></svg>Open in Finder</button>` : '';
+  return `<section class="folder-preview" aria-label="${esc(self.n)} overview">
+    <div class="fp-head"><div><div class="fp-name">${folderName(sub)}</div><div class="fp-sub">${esc(facts.join(', '))}</div></div>${finder}</div>
+    ${sub.files ? mixBar(sub)+mixLegend() : ''}
+    ${cols.length ? `<div class="fp-cols">${cols.join('')}</div>` : ''}
+  </section>`;
+}
+
+// ── File list inside an opened folder ──────────────────────────────────────
+function fileList(items){
+  const svg = d=>`<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+  const folderIcon = svg('M5 4h4l3 3h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2');
+  const fileIcon   = svg('M14 3v4a1 1 0 0 0 1 1h4M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2');
+  const rows = items.map(e=>{
+    const dir  = e.type==='folder';
+    const open = `data-open="${esc(e.p)}" data-type="${esc(e.type)}"`;
+    const kind = dir ? 'folder' : (e.e && e.e!=='file' ? e.e : '');
+    return `<tr class="ledger-row${dir?' is-folder':''}" ${open}>
+      <td><a class="fl-name" href="#" ${open}>${dir?folderIcon:fileIcon}<span>${folderName({label:e.n})}</span></a></td>
+      <td class="kind">${esc(kind)}</td>
+      <td class="num">${esc(dir ? folderCount({size:e.s}) : e.s||'')}</td>
+      <td class="num when" title="${esc(e.d||'')}">${e.d ? shortDate(e.d) : ''}</td>
+      <td>${dir ? finderBtn({path:e.p, label:e.n}) : ''}</td>
+    </tr>`;
+  }).join('');
+  return `<table class="ledger file-list"><thead><tr><th scope="col">Name</th><th scope="col">Type</th><th scope="col" class="num">Size</th><th scope="col" class="num">Modified</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 // ── Main render ─────────────────────────────────────────────────────────────
@@ -792,7 +1051,8 @@ function render(){
   // ── Room view: category selected, no query or path drill-down ──
   if(!hasSearch && activeCat !== ''){
     const subs = Object.values(buildRoomMap()[activeCat]||{});
-    if(!SKIP_ROOM.has(activeCat) && subs.length !== 1){
+    const hasLoose = DATA.some(e=>e.c===activeCat && isLooseFile(e));
+    if(!SKIP_ROOM.has(activeCat) && (subs.length !== 1 || hasLoose)){
       landingEl.style.display = 'block';
       resultsEl.style.display = 'none';
       statsEl.textContent = activeCat;
@@ -857,12 +1117,18 @@ function render(){
     });
   });
 
+  const previewHtml = browseMode ? folderPreview(pathFilter) : '';
+  if(!total && previewHtml){
+    resultsEl.innerHTML = previewHtml;
+    return;
+  }
   if(!total){
     resultsEl.innerHTML = `<div class="empty">The game is afoot — but the scent is cold.<small>No case files match "${esc(q||pathFilter||activeCat)}"</small></div>`;
     return;
   }
 
-  let html = filtered.slice(0, shown).map(e=>renderEntry(e,terms)).join('');
+  const page = filtered.slice(0, shown);
+  let html = previewHtml ? previewHtml + fileList(page) : page.map(e=>renderEntry(e,terms)).join('');
   const rem = total - shown;
   if(rem>0){
     html += `<button class="load-more" id="loadmore">Examine ${Math.min(PER_PAGE,rem).toLocaleString()} more clues&ensp;(${rem.toLocaleString()} remaining)</button>`;
