@@ -564,9 +564,18 @@ private func esc(_ s: String) -> String {
 private func buildTextViewer(filename: String, ext: String, text: String) -> String {
     let isMd  = ext == "md"
     let lang  = hlLang[ext] ?? "plaintext"
-    let rawJS = (try? String(data: JSONEncoder().encode(text), encoding: .utf8)) ?? "\"\""
+
+    // For Markdown, peel any leading YAML frontmatter off before handing the
+    // text to marked — its closing `---` otherwise turns the whole block into
+    // a setext heading. The parsed fields render as a compact metadata card.
+    let (fmFields, mdSource): ([FMField]?, String) =
+        isMd ? splitFrontmatter(text) : (nil, text)
+    let fmHTML = fmFields.map(renderFrontmatter) ?? ""
+
+    let rawJS = (try? String(data: JSONEncoder().encode(isMd ? mdSource : text),
+                             encoding: .utf8)) ?? "\"\""
     let (content, initJS, extras): (String, String, String) = isMd
-        ? ("<div id=\"md\" class=\"md-body\"></div>",
+        ? ("\(fmHTML)<div id=\"md\" class=\"md-body\"></div>",
            "document.getElementById('md').innerHTML=marked.parse(\(rawJS));document.querySelectorAll('pre code').forEach(b=>hljs.highlightElement(b));",
            "<script src=\"https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js\"></script>")
         : ("<pre><code class=\"language-\(lang)\">\(esc(text))</code></pre>",
@@ -589,10 +598,130 @@ private func buildTextViewer(filename: String, ext: String, text: String) -> Str
     .md-body pre code{background:none}.md-body table{border-collapse:collapse;width:100%}
     .md-body td,.md-body th{border:1px solid #3a3a3e;padding:6px 12px}
     .md-body blockquote{border-left:3px solid #e3a84a;margin:0;padding:0 14px;color:#aaa}
+    .fm{background:#242428;border:1px solid #3a3a3e;border-radius:8px;padding:8px 14px;margin-bottom:22px;font-size:13px}
+    .fm-row{display:flex;gap:10px;padding:3px 0}
+    .fm-row+.fm-row{border-top:1px solid #303035}
+    .fm-k{color:#888;min-width:96px;flex-shrink:0;font-family:monospace}
+    .fm-v{color:#cfcfcf;word-break:break-word}.fm-v a{color:#e3a84a;word-break:break-all}
+    .fm-tags{display:flex;flex-wrap:wrap;gap:5px}
+    .fm-tag{background:#2f2f34;border:1px solid #45454b;border-radius:999px;padding:1px 9px;color:#e3a84a;font-size:12px}
     </style></head><body>
     <div class="bar"><a href="javascript:history.back()">← Back</a><span>\(esc(filename))</span></div>
     <div class="wrap">\(content)</div>
     <script>document.addEventListener('DOMContentLoaded',()=>{ \(initJS) });</script>
     </body></html>
     """
+}
+
+// ── YAML frontmatter ─────────────────────────────────────────────────────────
+
+/// One frontmatter field: a key and its value(s). `values` has more than one
+/// entry only for list-valued keys (`tags`, `author`, …).
+private struct FMField {
+    let key: String
+    let values: [String]
+}
+
+/// Splits a leading `---` … `---` YAML block off a Markdown document. Returns
+/// the parsed fields (nil when there is no frontmatter) and the body that
+/// follows. Handles only the small YAML subset these notes use: `key: value`,
+/// inline `key: [a, b, c]`, and indented block lists of `- item`.
+private func splitFrontmatter(_ text: String) -> (fields: [FMField]?, body: String) {
+    let lines = text.components(separatedBy: "\n")
+    guard let first = lines.first,
+          first.trimmingCharacters(in: .whitespaces) == "---" else {
+        return (nil, text)
+    }
+    var closeIdx: Int?
+    if lines.count > 1 {
+        for i in 1..<lines.count where lines[i].trimmingCharacters(in: .whitespaces) == "---" {
+            closeIdx = i
+            break
+        }
+    }
+    guard let close = closeIdx else { return (nil, text) }
+
+    func clean(_ s: String) -> String {
+        var v = s.trimmingCharacters(in: .whitespaces)
+        if v.count >= 2,
+           (v.hasPrefix("\"") && v.hasSuffix("\"")) || (v.hasPrefix("'") && v.hasSuffix("'")) {
+            v = String(v.dropFirst().dropLast())
+        }
+        if v.hasPrefix("[[") && v.hasSuffix("]]") {
+            v = String(v.dropFirst(2).dropLast(2))
+            if let bar = v.firstIndex(of: "|") { v = String(v[v.index(after: bar)...]) }
+        }
+        return v.trimmingCharacters(in: .whitespaces)
+    }
+
+    var fields: [FMField] = []
+    var pendingKey: String?
+    var pendingList: [String] = []
+
+    func flush() {
+        if let k = pendingKey { fields.append(FMField(key: k, values: pendingList)) }
+        pendingKey = nil
+        pendingList = []
+    }
+
+    for i in 1..<close {
+        let raw = lines[i]
+        let trimmed = raw.trimmingCharacters(in: .whitespaces)
+        if trimmed.isEmpty { continue }
+
+        if trimmed == "-" || trimmed.hasPrefix("- ") {
+            let item = clean(String(trimmed.dropFirst(1)))
+            if !item.isEmpty { pendingList.append(item) }
+            continue
+        }
+
+        guard let colon = raw.firstIndex(of: ":") else { continue }
+        flush()
+        let key  = String(raw[..<colon]).trimmingCharacters(in: .whitespaces)
+        let rest = String(raw[raw.index(after: colon)...]).trimmingCharacters(in: .whitespaces)
+        if key.isEmpty { continue }
+
+        if rest.isEmpty {
+            pendingKey = key                       // value continues on block-list lines
+        } else if rest.hasPrefix("[") && rest.hasSuffix("]") {
+            let items = String(rest.dropFirst().dropLast())
+                .split(separator: ",")
+                .map { clean(String($0)) }
+                .filter { !$0.isEmpty }
+            fields.append(FMField(key: key, values: items))
+        } else {
+            fields.append(FMField(key: key, values: [clean(rest)]))
+        }
+    }
+    flush()
+
+    var body = close + 1 < lines.count ? lines[(close + 1)...].joined(separator: "\n") : ""
+    while body.hasPrefix("\n") { body.removeFirst() }
+
+    return (fields.isEmpty ? nil : fields, body)
+}
+
+/// Renders parsed frontmatter fields as a compact metadata card. List-valued
+/// keys (and `tags`) become pills; bare URLs become links. Empty values are
+/// dropped, and the card is omitted entirely if nothing is left to show.
+private func renderFrontmatter(_ fields: [FMField]) -> String {
+    var rows = ""
+    for f in fields {
+        let vals = f.values.filter { !$0.isEmpty }
+        if vals.isEmpty { continue }
+
+        let valHTML: String
+        if f.key == "tags" || vals.count > 1 {
+            valHTML = "<span class=\"fm-tags\">"
+                + vals.map { "<span class=\"fm-tag\">\(esc($0))</span>" }.joined()
+                + "</span>"
+        } else if vals[0].hasPrefix("http://") || vals[0].hasPrefix("https://") {
+            let u = esc(vals[0])
+            valHTML = "<span class=\"fm-v\"><a href=\"\(u)\" target=\"_blank\" rel=\"noopener\">\(u)</a></span>"
+        } else {
+            valHTML = "<span class=\"fm-v\">\(esc(vals[0]))</span>"
+        }
+        rows += "<div class=\"fm-row\"><span class=\"fm-k\">\(esc(f.key))</span>\(valHTML)</div>"
+    }
+    return rows.isEmpty ? "" : "<div class=\"fm\">\(rows)</div>"
 }
