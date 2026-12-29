@@ -98,19 +98,11 @@ var app=Application.currentApplication();
 app.includeStandardAdditions=true;
 app.doShellScript('cp \\'\(src)\\' \\'\(dst)\\'');
 """
-    let proc = Process()
-    proc.launchPath = "/usr/bin/osascript"
-    proc.arguments  = ["-l", "JavaScript", "-e", jxa]
-    proc.standardOutput = Pipe()
-    let errPipe = Pipe()
-    proc.standardError  = errPipe
-    do {
-        try proc.run()
-        proc.waitUntilExit()
-    } catch { return nil }
-    if proc.terminationStatus != 0 {
-        let errData = errPipe.fileHandleForReading.readDataToEndOfFile()
-        let errMsg = String(data: errData, encoding: .utf8) ?? ""
+    guard let result = try? runProcessDraining(
+        "/usr/bin/osascript", ["-l", "JavaScript", "-e", jxa], timeout: 120
+    ) else { return nil }
+    if result.status != 0 {
+        let errMsg = String(data: result.stderr, encoding: .utf8) ?? ""
         print("[ReadingList] osascript error: \(errMsg.trimmingCharacters(in: .whitespacesAndNewlines))")
     }
     defer { try? FileManager.default.removeItem(at: tmp) }

@@ -181,19 +181,13 @@ final class CertificateManager {
 
     @discardableResult
     private func runProcess(_ executable: String, _ args: [String]) throws -> String {
-        let proc = Process()
-        proc.executableURL = URL(fileURLWithPath: executable)
-        proc.arguments = args
-        let out = Pipe(), err = Pipe()
-        proc.standardOutput = out
-        proc.standardError  = err
-        try proc.run()
-        proc.waitUntilExit()
-        guard proc.terminationStatus == 0 else {
-            let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            throw CertError.opensslFailed("\(URL(fileURLWithPath: executable).lastPathComponent) exit \(proc.terminationStatus): \(msg.trimmingCharacters(in: .whitespacesAndNewlines))")
+        // No timeout: `security` may be waiting on a keychain prompt.
+        let result = try runProcessDraining(executable, args)
+        guard result.status == 0 else {
+            let msg = String(data: result.stderr, encoding: .utf8) ?? ""
+            throw CertError.opensslFailed("\(URL(fileURLWithPath: executable).lastPathComponent) exit \(result.status): \(msg.trimmingCharacters(in: .whitespacesAndNewlines))")
         }
-        return String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        return String(data: result.stdout, encoding: .utf8) ?? ""
     }
 }
 

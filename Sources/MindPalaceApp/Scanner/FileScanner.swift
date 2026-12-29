@@ -40,6 +40,7 @@ private let maxDocBytes = 20_000_000
 private let contentChars = 1_800
 private let maxDepth = 10
 private let folderThreshold = 700
+private let textutilTimeout: TimeInterval = 20
 
 enum FileScanner {
     static func scan(config: Config) -> [Entry] {
@@ -47,6 +48,10 @@ enum FileScanner {
         for cfgPath in config.paths {
             let root = cfgPath.expanded
             guard FileManager.default.fileExists(atPath: root) else { continue }
+            guard !isEvicted(root) else {
+                print("[FileScanner] Skipping \(cfgPath.label): folder is not downloaded from iCloud")
+                continue
+            }
             results += walkSmart(path: root, base: root, label: cfgPath.label, depth: 0)
         }
         return results
@@ -73,10 +78,15 @@ private func walkSmart(path: String, base: String, label: String, depth: Int) ->
         guard fm.fileExists(atPath: fullPath, isDirectory: &isDir) else { continue }
 
         if isDir.boolValue {
-            let total = countFiles(fullPath, limit: folderThreshold + 1)
-            if let entry = makeFolderEntry(path: fullPath, fileCount: total, base: base, label: label) {
-                results.append(entry)
+            // Listing an evicted folder blocks on iCloud, so show it without entering it.
+            if isEvicted(fullPath) {
+                results.append(makeFolderEntry(path: fullPath, summary: "in iCloud", base: base, label: label))
+                continue
             }
+            let (total, partial) = countFiles(fullPath)
+            let summary = partial ? "\(total.formatted())+ files"
+                        : total > 0 ? "\(total.formatted()) files" : "empty"
+            results.append(makeFolderEntry(path: fullPath, summary: summary, base: base, label: label))
             if depth == 0 || total <= folderThreshold {
                 results += walkSmart(path: fullPath, base: base, label: label, depth: depth + 1)
             }
@@ -89,34 +99,41 @@ private func walkSmart(path: String, base: String, label: String, depth: Int) ->
     return results
 }
 
-private func countFiles(_ path: String, limit: Int) -> Int {
-    var count = 0
+/// Counts every indexable file below `path`. `partial` is true when evicted iCloud
+/// folders were left unopened, making the count a minimum.
+private func countFiles(_ path: String) -> (count: Int, partial: Bool) {
     let fm = FileManager.default
-    guard let enumerator = fm.enumerator(atPath: path) else { return 0 }
-    for case let rel as String in enumerator {
-        // Skip if any path component is hidden or in the skip list
-        let skip = rel.split(separator: "/").contains {
-            let c = String($0); return c.hasPrefix(".") || skipNames.contains(c)
-        }
-        if skip { continue }
-        if !isDirectory(fm, path: "\(path)/\(rel)") {
-            count += 1
-            if count > limit { return count }
+    var count = 0
+    var partial = false
+    var pending = [path]
+    while let dir = pending.popLast() {
+        guard let names = try? fm.contentsOfDirectory(atPath: dir) else { continue }
+        for name in names where !name.hasPrefix(".") && !skipNames.contains(name) {
+            let full = "\(dir)/\(name)"
+            var info = stat()
+            guard lstat(full, &info) == 0 else { continue }
+            switch info.st_mode & S_IFMT {
+            case S_IFDIR:
+                if info.st_flags & datalessFlag != 0 { partial = true } else { pending.append(full) }
+            case S_IFLNK:
+                if !isDirectory(fm, path: full) { count += 1 }   // never follow links: may loop
+            default:
+                count += 1
+            }
         }
     }
-    return count
+    return (count, partial)
 }
 
-private func makeFolderEntry(path: String, fileCount: Int, base: String, label: String) -> Entry? {
+private func makeFolderEntry(path: String, summary: String, base: String, label: String) -> Entry {
     let relToBase = relativePath(path, from: base)
     let rel = "\(label)/\(relToBase)"
     let mtime = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date)
                     .map { dateString($0) } ?? ""
-    let countStr = fileCount > 0 ? "\(fileCount.formatted()) files" : "empty"
     return Entry(
         n: URL(fileURLWithPath: path).lastPathComponent,
         p: rel, c: label, type: "folder",
-        d: mtime, s: countStr, sr: 0, e: "folder", ic: "📁", t: ""
+        d: mtime, s: summary, sr: 0, e: "folder", ic: "📁", t: ""
     )
 }
 
@@ -132,7 +149,9 @@ private func processFile(path: String, base: String, label: String) -> Entry? {
     let ext = URL(fileURLWithPath: fname).pathExtension.lowercased()
 
     var content = ""
-    if textExts.contains(ext) && size > 0 && size < maxContentBytes {
+    if isEvicted(path) {
+        // Reading would block on an iCloud download; index name, size and date only.
+    } else if textExts.contains(ext) && size > 0 && size < maxContentBytes {
         content = (try? String(contentsOfFile: path, encoding: .utf8))
                     .map { normalise($0, limit: contentChars) } ?? ""
     } else if docExts.contains(ext) && size > 0 && size < maxDocBytes {
@@ -185,21 +204,14 @@ private func extractPptx(path: String) -> String {
 }
 
 private func runTextutil(path: String) -> String {
-    let proc = Process()
-    proc.launchPath = "/usr/bin/textutil"
-    proc.arguments = ["-convert", "txt", "-stdout", path]
-    let pipe = Pipe()
-    proc.standardOutput = pipe
-    proc.standardError = Pipe()
-    do {
-        try proc.run()
-        proc.waitUntilExit()
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        let text = String(data: data, encoding: .utf8) ?? ""
-        return normalise(text, limit: contentChars)
-    } catch {
+    guard let result = try? runProcessDraining(
+        "/usr/bin/textutil", ["-convert", "txt", "-stdout", path], timeout: textutilTimeout
+    ) else { return "" }
+    if result.timedOut {
+        print("[FileScanner] textutil timed out, indexing without text: \(path)")
         return ""
     }
+    return normalise(String(data: result.stdout, encoding: .utf8) ?? "", limit: contentChars)
 }
 
 // ── Utilities ──────────────────────────────────────────────────────────────────
@@ -211,6 +223,14 @@ private func relativePath(_ path: String, from base: String) -> String {
         return String(p.dropFirst(b.count + 1))
     }
     return URL(fileURLWithPath: path).lastPathComponent
+}
+
+// SF_DATALESS: contents live only in iCloud. Reading the flag doesn't trigger a download.
+private let datalessFlag: UInt32 = 0x4000_0000
+
+private func isEvicted(_ path: String) -> Bool {
+    var info = stat()
+    return stat(path, &info) == 0 && info.st_flags & datalessFlag != 0
 }
 
 private func isDirectory(_ fm: FileManager, path: String) -> Bool {

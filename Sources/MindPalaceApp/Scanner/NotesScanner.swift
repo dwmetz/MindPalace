@@ -508,25 +508,14 @@ private func clean(_ s: String) -> String {
 // ── Shared helpers ─────────────────────────────────────────────────────────────
 
 private func runOsascript(jxa: String, timeout: TimeInterval) -> String? {
-    let proc = Process()
-    proc.launchPath = "/usr/bin/osascript"
-    proc.arguments = ["-l", "JavaScript", "-e", jxa]
-    let pipe = Pipe()
-    proc.standardOutput = pipe
-    proc.standardError = Pipe()
-    do {
-        try proc.run()
-        // Wait with timeout
-        let deadline = Date().addingTimeInterval(timeout)
-        while proc.isRunning && Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.1)
-        }
-        if proc.isRunning { proc.terminate() }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
-    } catch {
-        return nil
+    guard let result = try? runProcessDraining(
+        "/usr/bin/osascript", ["-l", "JavaScript", "-e", jxa], timeout: timeout
+    ) else { return nil }
+    if result.timedOut {
+        print("[NotesScanner] osascript timed out after \(Int(timeout))s")
+        return nil      // output is cut off mid-JSON, so it can't be parsed
     }
+    return String(data: result.stdout, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
 private func dateString(_ date: Date) -> String {
